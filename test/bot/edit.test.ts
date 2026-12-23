@@ -7,7 +7,7 @@ it("editar o km muda só o km; apagar a visita remove itens e reverte o plano", 
   const bot = createHarness();
   await bot.send("/servico 98500 450,00 Oficina Teste; óleo");
   await bot.press("confirm");
-  const [visit] = await listRecent(env.DB, 5);
+  const [visit] = await listRecent(env.DB);
   await bot.send("/ultimos");
   await bot.press(`entry:${visit?.id}`);
   await bot.press("edit");

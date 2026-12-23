@@ -1,7 +1,9 @@
 import type { IsoDate } from "./types.ts";
 
+const SAO_PAULO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+
 export function todayInSaoPaulo(now: Date): IsoDate {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now);
+  return SAO_PAULO.format(now);
 }
 
 const DAY = 86_400_000;

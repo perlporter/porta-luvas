@@ -1,3 +1,4 @@
+import type { Need } from "../db/repo.ts";
 import { HELP } from "./commands.ts";
 import { consumptionFlow } from "./consumption.ts";
 import { dueButton, dueFlow, dueListFlow } from "./due.ts";
@@ -8,17 +9,17 @@ import { plansFlow } from "./plans.ts";
 import { serviceFlow } from "./service.ts";
 import type { Flow, FlowContext, FlowResult, Input, Session } from "./types.ts";
 
-type Entry = { commands: string[]; flow: Flow<unknown> };
+type Entry = { commands: string[]; needs: Need[]; flow: Flow<unknown> };
 
 const flows: Record<string, Entry> = {
-  fueling: { commands: ["abast"], flow: fuelingFlow as Flow<unknown> },
-  odometer: { commands: ["km"], flow: odometerFlow as Flow<unknown> },
-  service: { commands: ["servico"], flow: serviceFlow as Flow<unknown> },
-  plans: { commands: ["planos"], flow: plansFlow as Flow<unknown> },
-  due: { commands: ["vencimento"], flow: dueFlow as Flow<unknown> },
-  dueList: { commands: ["vencimentos"], flow: dueListFlow as Flow<unknown> },
-  edit: { commands: ["ultimos"], flow: editFlow as Flow<unknown> },
-  consumption: { commands: ["consumo"], flow: consumptionFlow as Flow<unknown> },
+  fueling: { commands: ["abast"], needs: ["km", "fuel"], flow: fuelingFlow as Flow<unknown> },
+  odometer: { commands: ["km"], needs: ["km"], flow: odometerFlow as Flow<unknown> },
+  service: { commands: ["servico"], needs: ["km", "plans"], flow: serviceFlow as Flow<unknown> },
+  plans: { commands: ["planos"], needs: ["plans"], flow: plansFlow as Flow<unknown> },
+  due: { commands: ["vencimento"], needs: [], flow: dueFlow as Flow<unknown> },
+  dueList: { commands: ["vencimentos"], needs: ["dues"], flow: dueListFlow as Flow<unknown> },
+  edit: { commands: ["ultimos"], needs: ["recent"], flow: editFlow as Flow<unknown> },
+  consumption: { commands: ["consumo"], needs: ["fuelings"], flow: consumptionFlow as Flow<unknown> },
 };
 
 const reply = (text: string, state: Session | null = null): FlowResult<Session> => ({
@@ -63,6 +64,26 @@ function listButton(session: Session | null, input: Input & { kind: "button" }, 
   }
   const { flow } = flows[name] as Entry;
   return wrap(name, flow.handle(session?.state ?? { step: "list" }, input, ctx), session?.nonce);
+}
+
+const LIST_NEEDS: Record<string, Need> = {
+  entry: "recent",
+  plan: "plans",
+  paid: "dues",
+  del: "dues",
+  delyes: "dues",
+};
+
+/** O que precisa vir do banco para atender esta mensagem. */
+export function needsFor(session: Session | null, input: Input): Need[] {
+  if (input.kind === "command") {
+    return Object.values(flows).find((e) => e.commands.includes(input.name))?.needs ?? [];
+  }
+  if (input.kind === "button" && LIST_BUTTON.test(input.data)) {
+    const need = LIST_NEEDS[input.data.split(":")[0] as string];
+    return need ? [need] : [];
+  }
+  return (session && flows[session.flow]?.needs) || [];
 }
 
 export function route(session: Session | null, input: Input, ctx: FlowContext): FlowResult<Session> {

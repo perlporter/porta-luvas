@@ -81,3 +81,7 @@ O plano gratuito permite 10 ms por requisição. Com `npx wrangler tail --format
 
 | Data | Mensagem | cpuTime (ms) |
 |---|---|---|
+| 2026-12-23 | produção, mensagens espaçadas (antes da otimização) | 16 a 22 |
+
+Depois disso, cada mensagem passou a fazer no máximo 4 idas ao D1 (eram 14), e o teste
+`test/bot/database.test.ts` cobra esse limite. Em perfil local, o custo caiu de 7–14 ms para 3–4 ms.
