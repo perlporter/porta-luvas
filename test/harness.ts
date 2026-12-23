@@ -8,7 +8,10 @@ type Options = { secret?: string | null; from?: number; chatType?: "private" | "
 let nextUpdateId = 1000;
 
 /** Sobe o app com a API do Telegram substituída por um transformer que só registra as chamadas. */
-export function createHarness(now: () => Date = () => new Date("2026-12-23T15:00:00Z")) {
+export function createHarness(
+  now: () => Date = () => new Date("2026-12-23T15:00:00Z"),
+  bindings: typeof env = env,
+) {
   const sent: Sent[] = [];
   const documents: string[] = [];
   const shown: string[] = [];
@@ -53,7 +56,7 @@ export function createHarness(now: () => Date = () => new Date("2026-12-23T15:00
         },
         body: JSON.stringify(update),
       },
-      env,
+      bindings,
     );
 
   const parts = (o: Options) => ({

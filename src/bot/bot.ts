@@ -1,8 +1,8 @@
 import { Bot, type Context, InlineKeyboard, type Transformer } from "grammy";
-import { applyResult, findUpdate, loadContext, loadSession, markDelivered, type Outbox } from "../db/repo.ts";
+import { applyResult, loadContext, loadState, markDelivered, type Outbox } from "../db/repo.ts";
 import { todayInSaoPaulo } from "../domain/date.ts";
 import type { Env } from "../env.ts";
-import { route } from "../flows/router.ts";
+import { needsFor, route } from "../flows/router.ts";
 import type { Input, Reply } from "../flows/types.ts";
 import { sendExport } from "../jobs/export.ts";
 import { isOwner } from "./auth.ts";
@@ -45,16 +45,13 @@ export function createBot(env: Env, options: BotOptions = {}): Bot {
       await markDelivered(env.DB, updateId);
     };
 
-    const pending = await findUpdate(env.DB, updateId);
+    const { pending, session } = await loadState(env.DB, updateId, chatId);
     if (pending !== undefined) {
       if (pending) await deliver(pending);
       return;
     }
     const moment = now();
-    const [session, context] = await Promise.all([
-      loadSession(env.DB, chatId),
-      loadContext(env.DB, todayInSaoPaulo(moment)),
-    ]);
+    const context = await loadContext(env.DB, todayInSaoPaulo(moment), needsFor(session, input));
     const result = route(session, input, context);
     await deliver(await applyResult(env.DB, { updateId, chatId, userId: ctx.from.id, now: moment, result }));
   });
