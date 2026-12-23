@@ -1,0 +1,13 @@
+name: Problema
+description: Algo não funciona como deveria
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: O que aconteceu
+      description: Não inclua placa, documentos, tokens ou dados reais.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: O que você esperava

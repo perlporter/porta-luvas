@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "porta-luvas",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "porta-luvas",
+      "database_id": "bbfdca7c-e4b4-4de0-8bfe-f9e30c976e7f",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": { "crons": ["0 12 * * *"] }
+}

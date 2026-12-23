@@ -1,0 +1,10 @@
+name: Ideia
+description: Sugestão de funcionalidade
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: O que você quer fazer
+      description: Não inclua placa, documentos, tokens ou dados reais.
+    validations:
+      required: true
