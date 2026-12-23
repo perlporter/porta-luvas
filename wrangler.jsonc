@@ -8,7 +8,7 @@
     {
       "binding": "DB",
       "database_name": "porta-luvas",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "bbfdca7c-e4b4-4de0-8bfe-f9e30c976e7f",
       "migrations_dir": "migrations"
     }
   ],
