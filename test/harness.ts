@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { createApp } from "../src/app.ts";
+import { latest } from "./flows/run.ts";
 
 type Sent = { text: string; buttons: string[] };
 type Options = { secret?: string | null; from?: number; chatType?: "private" | "group"; updateId?: number };
@@ -10,9 +11,16 @@ let nextUpdateId = 1000;
 export function createHarness(now: () => Date = () => new Date("2026-12-23T15:00:00Z")) {
   const sent: Sent[] = [];
   const documents: string[] = [];
+  const shown: string[] = [];
+  const failing: string[] = [];
   const app = createApp({
     now,
     transformer: async (_prev, method, payload) => {
+      const failure = failing.indexOf(method);
+      if (failure >= 0) {
+        failing.splice(failure, 1);
+        return { ok: false, error_code: 400, description: "falha simulada" } as never;
+      }
       if (method === "getMe") {
         return { ok: true, result: { id: 1000, is_bot: true, first_name: "t", username: "t_bot" } as never };
       }
@@ -24,6 +32,7 @@ export function createHarness(now: () => Date = () => new Date("2026-12-23T15:00
           text: string;
           reply_markup?: { inline_keyboard: { callback_data: string }[][] };
         };
+        shown.push(...(p.reply_markup?.inline_keyboard.flat().map((b) => b.callback_data) ?? []));
         sent.push({
           text: p.text,
           buttons: p.reply_markup?.inline_keyboard.flat().map((b) => b.callback_data) ?? [],
@@ -55,6 +64,7 @@ export function createHarness(now: () => Date = () => new Date("2026-12-23T15:00
   return {
     sent,
     documents,
+    failNext: (method: string) => failing.push(method),
     last: () => sent.at(-1) as Sent,
     send(text: string, o: Options = {}) {
       const { from, chat } = parts(o);
@@ -77,7 +87,7 @@ export function createHarness(now: () => Date = () => new Date("2026-12-23T15:00
           id: "c",
           chat_instance: "i",
           from,
-          data,
+          data: latest(shown, data),
           message: { message_id: 1, date: 0, chat },
         },
       });

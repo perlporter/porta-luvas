@@ -81,6 +81,7 @@ export const sessions = sqliteTable("sessions", {
 
 export const processedUpdates = sqliteTable("processed_updates", {
   updateId: integer("update_id").primaryKey(),
+  outbox: text("outbox", { mode: "json" }),
 });
 
 export const notifications = sqliteTable("notifications", {

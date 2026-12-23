@@ -18,9 +18,18 @@ export async function runDaily(env: Env, now: Date, options: Pick<BotOptions, "t
   const api = new Api(env.BOT_TOKEN);
   if (options.transformer) api.config.use(options.transformer);
   const today = todayInSaoPaulo(now);
-  await sendReminders(api, env, today);
-  // backup mensal
-  if (today.endsWith("-01")) await sendExport(api, env, env.ALLOWED_USER_ID);
+  // independentes: a falha de um não impede o outro
+  const results = await Promise.allSettled([sendReminders(api, env, today), sendBackup(api, env, today)]);
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) throw failed.reason;
+}
+
+/** Uma vez por mês; se falhar, tenta de novo nos dias seguintes, até o dia 7. */
+async function sendBackup(api: Api, env: Env, today: string) {
+  const key = `backup:${today.slice(0, 7)}`;
+  if (Number(today.slice(8)) > 7 || (await listNotifications(env.DB)).has(key)) return;
+  await sendExport(api, env, env.ALLOWED_USER_ID);
+  await markNotified(env.DB, [key], today);
 }
 
 async function sendReminders(api: Api, env: Env, today: string) {

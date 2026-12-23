@@ -22,19 +22,23 @@ function matchPlan(text: string, plans: PlanStatus[]): PlanStatus | undefined {
 }
 
 /** Separa por ; ou por vírgula que não seja a decimal de um valor. */
-function parseItems(text: string, plans: PlanStatus[]): VisitItem[] {
-  return text
+function parseItems(text: string, plans: PlanStatus[]): { items: VisitItem[]; invalid: string[] } {
+  const invalid: string[] = [];
+  const items = text
     .split(/;|,(?!\d)/)
     .map((raw) => {
       const [, name = raw, value] = /^(.*?)=\s*(.+)$/.exec(raw) ?? [];
       const plan = matchPlan(name, plans);
+      const costCents = value ? parseMoney(value) : null;
+      if (value && costCents === null) invalid.push(raw.trim());
       return {
         description: plan?.name ?? name.trim(),
         planId: plan?.id ?? null,
-        costCents: value ? parseMoney(value) : null,
+        costCents,
       };
     })
     .filter((item) => item.description !== "");
+  return { items, invalid };
 }
 
 const merge = (items: VisitItem[], added: VisitItem[]) => [
@@ -69,7 +73,11 @@ function next(state: State, ctx: FlowContext): FlowResult<State> {
     `Km: ${number(draft.km)}`,
     `Oficina: ${draft.shop}`,
     `Valor: ${money(draft.totalCents)}`,
-    ...draft.items.map((i) => `• ${i.description}${i.costCents === null ? "" : ` — ${money(i.costCents)}`}`),
+    ...draft.items.map((i) => {
+      const reminder = i.planId ? " 🔔" : " (sem plano)";
+      return `• ${i.description}${reminder}${i.costCents === null ? "" : ` — ${money(i.costCents)}`}`;
+    }),
+    "🔔 reinicia o lembrete do plano",
   ];
   if (ctx.lastKm !== null && draft.km < ctx.lastKm) {
     lines.push(`⚠️ Km menor que o último informado (${number(ctx.lastKm)}).`);
@@ -84,7 +92,8 @@ export const serviceFlow: Flow<State> = {
     const m = /^(\S+)\s+(?:r\$\s*)?(\S+)\s+([^;]+);([\s\S]+)$/i.exec(args);
     const km = parseKm(m?.[1] ?? "");
     const totalCents = parseMoney(m?.[2] ?? "");
-    const items = parseItems(m?.[4] ?? "", ctx.plans);
+    const { items, invalid } = parseItems(m?.[4] ?? "", ctx.plans);
+    if (invalid.length) return done(`Não entendi o valor em: ${invalid.join(", ")}\n${USAGE}`);
     if (!m || km === null || totalCents === null || items.length === 0) return done(USAGE);
     const shop = (m[3] as string).trim();
     return next({ draft: { ...draft, km, totalCents, shop, items }, itemsDone: true }, ctx);
@@ -105,7 +114,12 @@ export const serviceFlow: Flow<State> = {
         return km === null ? ask(state, "Não entendi. Qual o km?") : set({ km });
       }
       if (draft.shop === undefined) return set({ shop: input.text.slice(0, 60) });
-      if (!state.itemsDone) return set({ items: merge(draft.items, parseItems(input.text, ctx.plans)) });
+      if (!state.itemsDone) {
+        const { items, invalid } = parseItems(input.text, ctx.plans);
+        if (invalid.length)
+          return ask(state, `Não entendi o valor em: ${invalid.join(", ")}. Ex.: palheta=35,00`);
+        return set({ items: merge(draft.items, items) });
+      }
       if (draft.totalCents === undefined) {
         const totalCents = parseMoney(input.text);
         return totalCents === null ? ask(state, "Não entendi. Qual o valor total?") : set({ totalCents });

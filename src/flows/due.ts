@@ -121,7 +121,7 @@ export function dueButton(input: Input, ctx: FlowContext): FlowResult<never> | n
         buttons: [
           [
             { label: "Apagar", data: `delyes:${id}` },
-            { label: "Cancelar", data: "cancel" },
+            { label: "Cancelar", data: "dismiss" },
           ],
         ],
       },

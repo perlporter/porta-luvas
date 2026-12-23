@@ -1,5 +1,5 @@
 import { Bot, type Context, InlineKeyboard, type Transformer } from "grammy";
-import { applyResult, loadContext, loadSession, wasProcessed } from "../db/repo.ts";
+import { applyResult, findUpdate, loadContext, loadSession, markDelivered, type Outbox } from "../db/repo.ts";
 import { todayInSaoPaulo } from "../domain/date.ts";
 import type { Env } from "../env.ts";
 import { route } from "../flows/router.ts";
@@ -34,19 +34,29 @@ export function createBot(env: Env, options: BotOptions = {}): Bot {
     if (!isOwner(ctx.from?.id, ctx.chat?.type, env.ALLOWED_USER_ID)) return;
     const input = toInput(ctx);
     if (!input || !ctx.chat || !ctx.from) return;
-    if (ctx.callbackQuery) await ctx.answerCallbackQuery();
+    // um botão antigo faz o Telegram recusar a confirmação; isso não pode travar o lançamento
+    if (ctx.callbackQuery) await ctx.answerCallbackQuery().catch(() => {});
 
+    const chatId = ctx.chat.id;
     const updateId = ctx.update.update_id;
-    if (await wasProcessed(env.DB, updateId)) return;
+    const deliver = async (outbox: Outbox) => {
+      for (const reply of outbox.replies) await ctx.reply(reply.text, { reply_markup: toMarkup(reply) });
+      if (outbox.export) await sendExport(ctx.api, env, chatId);
+      await markDelivered(env.DB, updateId);
+    };
+
+    const pending = await findUpdate(env.DB, updateId);
+    if (pending !== undefined) {
+      if (pending) await deliver(pending);
+      return;
+    }
     const moment = now();
     const [session, context] = await Promise.all([
-      loadSession(env.DB, ctx.chat.id),
+      loadSession(env.DB, chatId),
       loadContext(env.DB, todayInSaoPaulo(moment)),
     ]);
     const result = route(session, input, context);
-    await applyResult(env.DB, { updateId, chatId: ctx.chat.id, userId: ctx.from.id, now: moment, result });
-    for (const reply of result.replies) await ctx.reply(reply.text, { reply_markup: toMarkup(reply) });
-    if (result.effects?.some((e) => e.type === "export")) await sendExport(ctx.api, env, ctx.chat.id);
+    await deliver(await applyResult(env.DB, { updateId, chatId, userId: ctx.from.id, now: moment, result }));
   });
 
   return bot;

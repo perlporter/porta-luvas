@@ -15,7 +15,7 @@ Bot do Telegram para controlar abastecimentos, manutenções, lembretes e vencim
 | `/exportar` | envia os dados em CSV |
 | `/cancelar` | cancela o que está em andamento |
 
-Todo dia às 9h o bot reúne os avisos em uma mensagem; no dia 1 envia o backup em CSV.
+Todo dia às 9h o bot reúne os avisos em uma mensagem; no começo do mês envia o backup em CSV.
 
 Os intervalos de manutenção iniciais são uma proposta: confira com o manual e o seu mecânico.
 

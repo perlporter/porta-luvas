@@ -70,7 +70,8 @@ export const plansFlow: Flow<State> = {
       }
     }
     if (state.step === "delete" && input.kind === "button" && input.data === "confirm" && state.id) {
-      return done("Plano apagado.", [{ type: "deletePlan", id: state.id }]);
+      const name = ctx.plans.find((p) => p.id === state.id)?.name ?? "Plano";
+      return done(`Plano apagado: ${name}.`, [{ type: "deletePlan", id: state.id }]);
     }
     if (input.kind !== "text") return ask(state, "Use os botões ou /cancelar.");
 

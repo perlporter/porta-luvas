@@ -50,7 +50,7 @@ km/l só é calculado entre dois abastecimentos de tanque cheio: a distância en
 ### Exportação e backup
 
 - `/exportar` envia os dados em CSV no próprio chat.
-- No dia 1 de cada mês, o bot envia o mesmo arquivo automaticamente.
+- No dia 1 de cada mês, o bot envia o mesmo arquivo automaticamente; se o envio falhar, tenta de novo até o dia 7.
 
 ## Arquitetura
 

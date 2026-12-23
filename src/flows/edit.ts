@@ -103,7 +103,7 @@ export const editFlow: Flow<State> = {
       return ask({ id, step: "delete" }, `Apagar ${describe(entry)}?`, [CONFIRM_ROW]);
     }
     if (state.step === "delete" && data === "confirm") {
-      return done("Lançamento apagado.", [{ type: "deleteEntry", entity: entry.entity, id }]);
+      return done(`Apagado: ${describe(entry)}`, [{ type: "deleteEntry", entity: entry.entity, id }]);
     }
     if (state.step === "menu" && data === "edit") {
       return ask(

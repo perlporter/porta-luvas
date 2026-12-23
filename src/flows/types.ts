@@ -74,4 +74,4 @@ export interface Flow<S> {
   handle(state: S, input: Input, ctx: FlowContext): FlowResult<S>;
 }
 
-export type Session = { flow: string; state: unknown };
+export type Session = { flow: string; state: unknown; nonce?: string };

@@ -1,7 +1,7 @@
 import { asc, desc, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { Due, IsoDate, PlanStatus, RecentEntry } from "../domain/types.ts";
-import type { Effect, FlowContext, FlowResult, Session } from "../flows/types.ts";
+import type { Effect, FlowContext, FlowResult, Reply, Session } from "../flows/types.ts";
 import * as s from "./schema.ts";
 
 export const open = (db: D1Database) => drizzle(db, { schema: s });
@@ -36,7 +36,13 @@ export async function listPlanStatus(d1: D1Database): Promise<PlanStatus[]> {
   ]);
   return plans
     .map((p) => {
-      const done = items.find((i) => i.planId === p.id);
+      const visit = items.find((i) => i.planId === p.id);
+      const baselineIsNewer =
+        visit &&
+        p.baselineDate &&
+        p.baselineKm !== null &&
+        (p.baselineDate.localeCompare(visit.date) || p.baselineKm - visit.km) > 0;
+      const done = baselineIsNewer ? undefined : visit;
       return {
         id: p.id,
         name: p.name,
@@ -107,12 +113,23 @@ export async function loadSession(db: D1Database, chatId: number): Promise<Sessi
   return (row?.state as Session | undefined) ?? null;
 }
 
-export async function wasProcessed(db: D1Database, updateId: number): Promise<boolean> {
-  const rows = await open(db)
+/** O que ainda precisa ser entregue ao usuário. */
+export type Outbox = { replies: Reply[]; export: boolean };
+
+/** `undefined`: update novo. `null`: já respondido. Outbox: gravado, mas a resposta falhou. */
+export async function findUpdate(db: D1Database, updateId: number): Promise<Outbox | null | undefined> {
+  const [row] = await open(db)
     .select()
     .from(s.processedUpdates)
     .where(eq(s.processedUpdates.updateId, updateId));
-  return rows.length > 0;
+  return row ? (row.outbox as Outbox | null) : undefined;
+}
+
+export async function markDelivered(db: D1Database, updateId: number): Promise<void> {
+  await open(db)
+    .update(s.processedUpdates)
+    .set({ outbox: null })
+    .where(eq(s.processedUpdates.updateId, updateId));
 }
 
 type Meta = { userId: number; now: string };
@@ -184,7 +201,7 @@ function statements(db: Db, effect: Effect, meta: Meta): Statement[] {
 export async function applyResult(
   d1: D1Database,
   args: { updateId: number; chatId: number; userId: number; now: Date; result: FlowResult<Session> },
-): Promise<void> {
+): Promise<Outbox> {
   const db = open(d1);
   const meta = { userId: args.userId, now: args.now.toISOString() };
   const { state, effects = [] } = args.result;
@@ -194,11 +211,13 @@ export async function applyResult(
         .values({ chatId: args.chatId, state, updatedAt: meta.now })
         .onConflictDoUpdate({ target: s.sessions.chatId, set: { state, updatedAt: meta.now } })
     : db.delete(s.sessions).where(eq(s.sessions.chatId, args.chatId));
+  const outbox = { replies: args.result.replies, export: effects.some((e) => e.type === "export") };
   await db.batch([
-    db.insert(s.processedUpdates).values({ updateId: args.updateId }),
+    db.insert(s.processedUpdates).values({ updateId: args.updateId, outbox }),
     session,
     ...effects.flatMap((e) => statements(db, e, meta)),
   ]);
+  return outbox;
 }
 
 export async function listNotifications(db: D1Database): Promise<Map<string, IsoDate>> {

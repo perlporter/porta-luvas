@@ -61,7 +61,7 @@ it("confirmar sem sessão não grava nada", () => {
 });
 
 it("cancelar descarta", () => {
-  const r = run(["/abast 98500 45,2 289,90", "[cancel]"]);
+  const r = run(["/abast 98500 45,2 289,90", "[full:yes]", "[cancel]"]);
   expect(r.session).toBeNull();
   expect(r.effects).toEqual([]);
 });
