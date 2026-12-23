@@ -169,3 +169,19 @@ export async function applyResult(
     ...effects.flatMap((e) => statements(db, e, meta)),
   ]);
 }
+
+export async function listNotifications(db: D1Database): Promise<Map<string, IsoDate>> {
+  const rows = await open(db).select().from(s.notifications);
+  return new Map(rows.map((r) => [r.key, r.lastSentDate]));
+}
+
+export async function markNotified(d1: D1Database, keys: string[], date: IsoDate): Promise<void> {
+  const db = open(d1);
+  const statement = (key: string) =>
+    db
+      .insert(s.notifications)
+      .values({ key, lastSentDate: date })
+      .onConflictDoUpdate({ target: s.notifications.key, set: { lastSentDate: date } });
+  const [first, ...rest] = keys;
+  if (first) await db.batch([statement(first), ...rest.map(statement)]);
+}
