@@ -1,6 +1,7 @@
 import { HELP } from "./commands.ts";
 import { consumptionFlow } from "./consumption.ts";
 import { dueButton, dueFlow, dueListFlow } from "./due.ts";
+import { editFlow } from "./edit.ts";
 import { fuelingFlow } from "./fueling.ts";
 import { odometerFlow } from "./odometer.ts";
 import { plansFlow } from "./plans.ts";
@@ -16,6 +17,7 @@ const flows: Record<string, Entry> = {
   plans: { commands: ["planos"], flow: plansFlow as Flow<unknown> },
   due: { commands: ["vencimento"], flow: dueFlow as Flow<unknown> },
   dueList: { commands: ["vencimentos"], flow: dueListFlow as Flow<unknown> },
+  edit: { commands: ["ultimos"], flow: editFlow as Flow<unknown> },
   consumption: { commands: ["consumo"], flow: consumptionFlow as Flow<unknown> },
 };
 

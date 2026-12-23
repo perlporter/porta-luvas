@@ -1,6 +1,6 @@
 import { asc, desc, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import type { Due, IsoDate, PlanStatus } from "../domain/types.ts";
+import type { Due, IsoDate, PlanStatus, RecentEntry } from "../domain/types.ts";
 import type { Effect, FlowContext, FlowResult, Session } from "../flows/types.ts";
 import * as s from "./schema.ts";
 
@@ -63,12 +63,32 @@ export async function listOpenDues(db: D1Database): Promise<Due[]> {
     .orderBy(asc(s.dueDates.dueDate));
 }
 
+export async function listRecent(d1: D1Database, limit: number): Promise<RecentEntry[]> {
+  const db = open(d1);
+  const [fuelings, visits, readings] = await Promise.all([
+    db.select().from(s.fuelings).orderBy(desc(s.fuelings.createdAt)).limit(limit),
+    db.select().from(s.serviceVisits).orderBy(desc(s.serviceVisits.createdAt)).limit(limit),
+    db.select().from(s.odometerReadings).orderBy(desc(s.odometerReadings.createdAt)).limit(limit),
+  ]);
+  return [
+    ...fuelings.map((r) => ({ ...r, entity: "fueling" as const })),
+    ...visits.map((r) => ({ ...r, entity: "visit" as const })),
+    ...readings.map((r) => ({ ...r, entity: "odometer" as const, totalCents: undefined })),
+  ]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit)
+    .map(({ entity, id, date, km, totalCents }) => ({ entity, id, date, km, totalCents }));
+}
+
+const ENTITY_TABLES = { fueling: s.fuelings, visit: s.serviceVisits, odometer: s.odometerReadings };
+
 export async function loadContext(db: D1Database, today: IsoDate): Promise<FlowContext> {
-  const [latest, fuelings, plans, dues] = await Promise.all([
+  const [latest, fuelings, plans, dues, recent] = await Promise.all([
     latestKm(open(db)),
     listFuelings(db),
     listPlanStatus(db),
     listOpenDues(db),
+    listRecent(db, 5),
   ]);
   return {
     today,
@@ -78,6 +98,7 @@ export async function loadContext(db: D1Database, today: IsoDate): Promise<FlowC
     fuelings,
     plans,
     dues,
+    recent,
   };
 }
 
@@ -106,6 +127,14 @@ function statements(db: Db, effect: Effect, meta: Meta): Statement[] {
     createdAt: meta.now,
   });
   switch (effect.type) {
+    case "updateEntry": {
+      const table = ENTITY_TABLES[effect.entity];
+      return [db.update(table).set(effect.changes).where(eq(table.id, effect.id))];
+    }
+    case "deleteEntry": {
+      const table = ENTITY_TABLES[effect.entity];
+      return [db.delete(table).where(eq(table.id, effect.id))];
+    }
     case "saveDue":
       return [
         db.insert(s.dueDates).values({

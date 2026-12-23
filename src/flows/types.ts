@@ -1,5 +1,5 @@
 import type { FuelingPoint } from "../domain/fuel.ts";
-import type { Cents, Due, DueKind, IsoDate, Ml, PlanStatus } from "../domain/types.ts";
+import type { Cents, Due, DueKind, Entity, IsoDate, Ml, PlanStatus, RecentEntry } from "../domain/types.ts";
 
 export type FuelType = "regular" | "additive";
 
@@ -41,7 +41,11 @@ export type PlanChanges = {
 
 export type DueData = { kind: DueKind; label: string; dueDate: IsoDate; amountCents: Cents | null };
 
+export type EntryChanges = Partial<FuelingData> & { shop?: string };
+
 export type Effect =
+  | { type: "updateEntry"; entity: Entity; id: string; changes: EntryChanges }
+  | { type: "deleteEntry"; entity: Entity; id: string }
   | { type: "saveDue"; data: DueData }
   | { type: "payDue"; id: string; paidAt: IsoDate }
   | { type: "deleteDue"; id: string }
@@ -61,6 +65,7 @@ export type FlowContext = {
   fuelings: FuelingPoint[];
   plans: PlanStatus[];
   dues: Due[];
+  recent: RecentEntry[];
 };
 
 export interface Flow<S> {

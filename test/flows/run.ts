@@ -9,6 +9,7 @@ export const ctx: FlowContext = {
   fuelings: [],
   plans: [],
   dues: [],
+  recent: [],
 };
 
 /** "/cmd args" vira comando, "[data]" vira botão, o resto é texto. */
