@@ -1,0 +1,4 @@
+# copie para .dev.vars e use o bot de DESENVOLVIMENTO
+BOT_TOKEN=
+WEBHOOK_SECRET=
+ALLOWED_USER_ID=

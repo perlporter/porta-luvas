@@ -1,0 +1,33 @@
+{
+  "name": "porta-luvas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply porta-luvas --local"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "grammy": "^1.48.0",
+    "hono": "^5.0.5"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^24.19.5",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}
