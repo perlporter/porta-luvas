@@ -2,6 +2,8 @@ import { HELP } from "./commands.ts";
 import { consumptionFlow } from "./consumption.ts";
 import { fuelingFlow } from "./fueling.ts";
 import { odometerFlow } from "./odometer.ts";
+import { plansFlow } from "./plans.ts";
+import { serviceFlow } from "./service.ts";
 import type { Flow, FlowContext, FlowResult, Input, Session } from "./types.ts";
 
 type Entry = { commands: string[]; flow: Flow<unknown> };
@@ -9,6 +11,8 @@ type Entry = { commands: string[]; flow: Flow<unknown> };
 const flows: Record<string, Entry> = {
   fueling: { commands: ["abast"], flow: fuelingFlow as Flow<unknown> },
   odometer: { commands: ["km"], flow: odometerFlow as Flow<unknown> },
+  service: { commands: ["servico"], flow: serviceFlow as Flow<unknown> },
+  plans: { commands: ["planos"], flow: plansFlow as Flow<unknown> },
   consumption: { commands: ["consumo"], flow: consumptionFlow as Flow<unknown> },
 };
 

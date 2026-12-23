@@ -21,8 +21,30 @@ export type FuelingData = {
   station: string | null;
 };
 
+export type VisitItem = { description: string; planId: string | null; costCents: Cents | null };
+
+export type VisitData = {
+  date: IsoDate;
+  km: number;
+  shop: string;
+  totalCents: Cents;
+  items: VisitItem[];
+};
+
+export type PlanChanges = {
+  name?: string;
+  intervalKm?: number | null;
+  intervalMonths?: number | null;
+  baselineDate?: IsoDate;
+  baselineKm?: number;
+};
+
 export type Effect =
-  { type: "saveFueling"; data: FuelingData } | { type: "saveOdometer"; data: { km: number; date: IsoDate } };
+  | { type: "saveVisit"; data: VisitData }
+  | { type: "savePlan"; id: string | null; data: PlanChanges }
+  | { type: "deletePlan"; id: string }
+  | { type: "saveFueling"; data: FuelingData }
+  | { type: "saveOdometer"; data: { km: number; date: IsoDate } };
 
 export type FlowResult<S> = { state: S | null; replies: Reply[]; effects?: Effect[] };
 

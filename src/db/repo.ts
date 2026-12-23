@@ -1,6 +1,6 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import type { IsoDate } from "../domain/types.ts";
+import type { IsoDate, PlanStatus } from "../domain/types.ts";
 import type { Effect, FlowContext, FlowResult, Session } from "../flows/types.ts";
 import * as s from "./schema.ts";
 
@@ -23,15 +23,45 @@ export async function listFuelings(db: D1Database) {
   return open(db).select().from(s.fuelings).orderBy(asc(s.fuelings.date), asc(s.fuelings.km));
 }
 
+/** Última execução: o item de visita mais recente do plano; sem ele, a baseline. */
+export async function listPlanStatus(d1: D1Database): Promise<PlanStatus[]> {
+  const db = open(d1);
+  const [plans, items] = await Promise.all([
+    db.select().from(s.maintenancePlans),
+    db
+      .select({ planId: s.serviceItems.planId, date: s.serviceVisits.date, km: s.serviceVisits.km })
+      .from(s.serviceItems)
+      .innerJoin(s.serviceVisits, eq(s.serviceItems.visitId, s.serviceVisits.id))
+      .orderBy(desc(s.serviceVisits.date), desc(s.serviceVisits.km)),
+  ]);
+  return plans
+    .map((p) => {
+      const done = items.find((i) => i.planId === p.id);
+      return {
+        id: p.id,
+        name: p.name,
+        intervalKm: p.intervalKm,
+        intervalMonths: p.intervalMonths,
+        lastDate: done?.date ?? p.baselineDate,
+        lastKm: done?.km ?? p.baselineKm,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+}
+
 export async function loadContext(db: D1Database, today: IsoDate): Promise<FlowContext> {
-  const [latest, fuelings] = await Promise.all([latestKm(open(db)), listFuelings(db)]);
+  const [latest, fuelings, plans] = await Promise.all([
+    latestKm(open(db)),
+    listFuelings(db),
+    listPlanStatus(db),
+  ]);
   return {
     today,
     lastKm: latest?.km ?? null,
     lastKmDate: latest?.date ?? null,
     lastFuelType: fuelings.at(-1)?.fuelType ?? "regular",
     fuelings,
-    plans: [],
+    plans,
     dues: [],
   };
 }
@@ -61,6 +91,29 @@ function statements(db: Db, effect: Effect, meta: Meta): Statement[] {
     createdAt: meta.now,
   });
   switch (effect.type) {
+    case "saveVisit": {
+      const { items, ...visit } = effect.data;
+      const row = { ...base(), ...visit };
+      return [
+        db.insert(s.serviceVisits).values(row),
+        ...items.map((i) =>
+          db.insert(s.serviceItems).values({ id: crypto.randomUUID(), visitId: row.id, ...i }),
+        ),
+      ];
+    }
+    case "savePlan":
+      return effect.id
+        ? [db.update(s.maintenancePlans).set(effect.data).where(eq(s.maintenancePlans.id, effect.id))]
+        : [
+            db.insert(s.maintenancePlans).values({
+              ...effect.data,
+              id: crypto.randomUUID(),
+              vehicleId: VEHICLE,
+              name: effect.data.name ?? "Plano",
+            }),
+          ];
+    case "deletePlan":
+      return [db.delete(s.maintenancePlans).where(eq(s.maintenancePlans.id, effect.id))];
     case "saveFueling":
       return [db.insert(s.fuelings).values({ ...base(), ...effect.data })];
     case "saveOdometer":
