@@ -82,6 +82,10 @@ O plano gratuito permite 10 ms por requisição. Com `npx wrangler tail --format
 | Data | Mensagem | cpuTime (ms) |
 |---|---|---|
 | 2026-12-23 | produção, mensagens espaçadas (antes da otimização) | 16 a 22 |
+| 2026-12-23 | produção, mensagens espaçadas (depois da otimização, v1.0.0) | 8 a 21 |
 
 Depois disso, cada mensagem passou a fazer no máximo 4 idas ao D1 (eram 14), e o teste
 `test/bot/database.test.ts` cobra esse limite. Em perfil local, o custo caiu de 7–14 ms para 3–4 ms.
+
+O limite gratuito é de 10 ms: parte das mensagens ainda passa dele, sem falhas até aqui. Se o bot parar
+de responder, procurar o erro `1102` no painel da Cloudflare. O cron diário ainda não foi medido.
