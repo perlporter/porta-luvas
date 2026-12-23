@@ -1,8 +1,7 @@
-import { Hono } from "hono";
+import { createApp } from "./app.ts";
 import type { Env } from "./env.ts";
 
-const app = new Hono<{ Bindings: Env }>();
-app.get("/health", (c) => c.text("ok"));
+const app = createApp();
 
 export default {
   fetch: app.fetch,

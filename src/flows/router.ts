@@ -1,0 +1,30 @@
+import { HELP } from "./commands.ts";
+import type { Flow, FlowContext, FlowResult, Input, Session } from "./types.ts";
+
+type Entry = { commands: string[]; flow: Flow<unknown> };
+
+const flows: Record<string, Entry> = {};
+
+const reply = (text: string, state: Session | null = null): FlowResult<Session> => ({
+  state,
+  replies: [{ text }],
+});
+
+const wrap = (name: string, result: FlowResult<unknown>): FlowResult<Session> => ({
+  ...result,
+  state: result.state === null ? null : { flow: name, state: result.state },
+});
+
+export function route(session: Session | null, input: Input, ctx: FlowContext): FlowResult<Session> {
+  if (input.kind === "command") {
+    // um comando novo descarta a sessão em andamento
+    if (input.name === "cancelar") return reply("Cancelado.");
+    const found = Object.entries(flows).find(([, e]) => e.commands.includes(input.name));
+    if (!found) return reply(HELP);
+    const [name, entry] = found;
+    return wrap(name, entry.flow.start(input.args, ctx));
+  }
+  const entry = session ? flows[session.flow] : undefined;
+  if (session && entry) return wrap(session.flow, entry.flow.handle(session.state, input, ctx));
+  return reply(input.kind === "button" ? "Nada para confirmar." : HELP);
+}
