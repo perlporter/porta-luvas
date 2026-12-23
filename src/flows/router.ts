@@ -1,9 +1,16 @@
 import { HELP } from "./commands.ts";
+import { consumptionFlow } from "./consumption.ts";
+import { fuelingFlow } from "./fueling.ts";
+import { odometerFlow } from "./odometer.ts";
 import type { Flow, FlowContext, FlowResult, Input, Session } from "./types.ts";
 
 type Entry = { commands: string[]; flow: Flow<unknown> };
 
-const flows: Record<string, Entry> = {};
+const flows: Record<string, Entry> = {
+  fueling: { commands: ["abast"], flow: fuelingFlow as Flow<unknown> },
+  odometer: { commands: ["km"], flow: odometerFlow as Flow<unknown> },
+  consumption: { commands: ["consumo"], flow: consumptionFlow as Flow<unknown> },
+};
 
 const reply = (text: string, state: Session | null = null): FlowResult<Session> => ({
   state,
@@ -24,6 +31,7 @@ export function route(session: Session | null, input: Input, ctx: FlowContext): 
     const [name, entry] = found;
     return wrap(name, entry.flow.start(input.args, ctx));
   }
+  if (input.kind === "button" && input.data === "cancel" && session) return reply("Cancelado.");
   const entry = session ? flows[session.flow] : undefined;
   if (session && entry) return wrap(session.flow, entry.flow.handle(session.state, input, ctx));
   return reply(input.kind === "button" ? "Nada para confirmar." : HELP);

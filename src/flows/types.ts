@@ -1,4 +1,5 @@
-import type { IsoDate } from "../domain/types.ts";
+import type { FuelingPoint } from "../domain/fuel.ts";
+import type { Cents, Due, IsoDate, Ml, PlanStatus } from "../domain/types.ts";
 
 export type FuelType = "regular" | "additive";
 
@@ -10,15 +11,29 @@ export type Input =
 export type Reply = { text: string; buttons?: { label: string; data: string }[][] };
 
 /** Cada fluxo acrescenta os seus efeitos a esta união. */
-export type Effect = never;
+export type FuelingData = {
+  km: number;
+  volumeMl: Ml;
+  totalCents: Cents;
+  fullTank: boolean;
+  date: IsoDate;
+  fuelType: FuelType;
+  station: string | null;
+};
+
+export type Effect =
+  { type: "saveFueling"; data: FuelingData } | { type: "saveOdometer"; data: { km: number; date: IsoDate } };
 
 export type FlowResult<S> = { state: S | null; replies: Reply[]; effects?: Effect[] };
 
 export type FlowContext = {
   today: IsoDate;
   lastKm: number | null;
+  lastKmDate: IsoDate | null;
   lastFuelType: FuelType;
-  plans: { id: string; name: string }[];
+  fuelings: FuelingPoint[];
+  plans: PlanStatus[];
+  dues: Due[];
 };
 
 export interface Flow<S> {
