@@ -1,5 +1,6 @@
 import { HELP } from "./commands.ts";
 import { consumptionFlow } from "./consumption.ts";
+import { dueButton, dueFlow, dueListFlow } from "./due.ts";
 import { fuelingFlow } from "./fueling.ts";
 import { odometerFlow } from "./odometer.ts";
 import { plansFlow } from "./plans.ts";
@@ -13,6 +14,8 @@ const flows: Record<string, Entry> = {
   odometer: { commands: ["km"], flow: odometerFlow as Flow<unknown> },
   service: { commands: ["servico"], flow: serviceFlow as Flow<unknown> },
   plans: { commands: ["planos"], flow: plansFlow as Flow<unknown> },
+  due: { commands: ["vencimento"], flow: dueFlow as Flow<unknown> },
+  dueList: { commands: ["vencimentos"], flow: dueListFlow as Flow<unknown> },
   consumption: { commands: ["consumo"], flow: consumptionFlow as Flow<unknown> },
 };
 
@@ -35,7 +38,9 @@ export function route(session: Session | null, input: Input, ctx: FlowContext): 
     const [name, entry] = found;
     return wrap(name, entry.flow.start(input.args, ctx));
   }
-  if (input.kind === "button" && input.data === "cancel" && session) return reply("Cancelado.");
+  if (input.kind === "button" && input.data === "cancel") return reply("Cancelado.");
+  const global = dueButton(input, ctx);
+  if (global) return { ...global, state: session };
   const entry = session ? flows[session.flow] : undefined;
   if (session && entry) return wrap(session.flow, entry.flow.handle(session.state, input, ctx));
   return reply(input.kind === "button" ? "Nada para confirmar." : HELP);

@@ -1,5 +1,5 @@
 import type { FuelingPoint } from "../domain/fuel.ts";
-import type { Cents, Due, IsoDate, Ml, PlanStatus } from "../domain/types.ts";
+import type { Cents, Due, DueKind, IsoDate, Ml, PlanStatus } from "../domain/types.ts";
 
 export type FuelType = "regular" | "additive";
 
@@ -39,7 +39,12 @@ export type PlanChanges = {
   baselineKm?: number;
 };
 
+export type DueData = { kind: DueKind; label: string; dueDate: IsoDate; amountCents: Cents | null };
+
 export type Effect =
+  | { type: "saveDue"; data: DueData }
+  | { type: "payDue"; id: string; paidAt: IsoDate }
+  | { type: "deleteDue"; id: string }
   | { type: "saveVisit"; data: VisitData }
   | { type: "savePlan"; id: string | null; data: PlanChanges }
   | { type: "deletePlan"; id: string }

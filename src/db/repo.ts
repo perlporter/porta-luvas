@@ -1,6 +1,6 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import type { IsoDate, PlanStatus } from "../domain/types.ts";
+import type { Due, IsoDate, PlanStatus } from "../domain/types.ts";
 import type { Effect, FlowContext, FlowResult, Session } from "../flows/types.ts";
 import * as s from "./schema.ts";
 
@@ -49,11 +49,26 @@ export async function listPlanStatus(d1: D1Database): Promise<PlanStatus[]> {
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
+export async function listOpenDues(db: D1Database): Promise<Due[]> {
+  return open(db)
+    .select({
+      id: s.dueDates.id,
+      kind: s.dueDates.kind,
+      label: s.dueDates.label,
+      dueDate: s.dueDates.dueDate,
+      amountCents: s.dueDates.amountCents,
+    })
+    .from(s.dueDates)
+    .where(isNull(s.dueDates.paidAt))
+    .orderBy(asc(s.dueDates.dueDate));
+}
+
 export async function loadContext(db: D1Database, today: IsoDate): Promise<FlowContext> {
-  const [latest, fuelings, plans] = await Promise.all([
+  const [latest, fuelings, plans, dues] = await Promise.all([
     latestKm(open(db)),
     listFuelings(db),
     listPlanStatus(db),
+    listOpenDues(db),
   ]);
   return {
     today,
@@ -62,7 +77,7 @@ export async function loadContext(db: D1Database, today: IsoDate): Promise<FlowC
     lastFuelType: fuelings.at(-1)?.fuelType ?? "regular",
     fuelings,
     plans,
-    dues: [],
+    dues,
   };
 }
 
@@ -91,6 +106,19 @@ function statements(db: Db, effect: Effect, meta: Meta): Statement[] {
     createdAt: meta.now,
   });
   switch (effect.type) {
+    case "saveDue":
+      return [
+        db.insert(s.dueDates).values({
+          ...effect.data,
+          id: crypto.randomUUID(),
+          vehicleId: VEHICLE,
+          createdBy: meta.userId,
+        }),
+      ];
+    case "payDue":
+      return [db.update(s.dueDates).set({ paidAt: effect.paidAt }).where(eq(s.dueDates.id, effect.id))];
+    case "deleteDue":
+      return [db.delete(s.dueDates).where(eq(s.dueDates.id, effect.id))];
     case "saveVisit": {
       const { items, ...visit } = effect.data;
       const row = { ...base(), ...visit };
