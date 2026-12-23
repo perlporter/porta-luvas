@@ -135,6 +135,8 @@ function statements(db: Db, effect: Effect, meta: Meta): Statement[] {
       const table = ENTITY_TABLES[effect.entity];
       return [db.delete(table).where(eq(table.id, effect.id))];
     }
+    case "export":
+      return []; // não grava nada: o bot envia os arquivos
     case "saveDue":
       return [
         db.insert(s.dueDates).values({
@@ -213,4 +215,27 @@ export async function markNotified(d1: D1Database, keys: string[], date: IsoDate
       .onConflictDoUpdate({ target: s.notifications.key, set: { lastSentDate: date } });
   const [first, ...rest] = keys;
   if (first) await db.batch([statement(first), ...rest.map(statement)]);
+}
+
+export async function exportData(d1: D1Database) {
+  const db = open(d1);
+  const [fuelings, services, readings, plans, dues] = await Promise.all([
+    listFuelings(d1),
+    db
+      .select({
+        date: s.serviceVisits.date,
+        km: s.serviceVisits.km,
+        shop: s.serviceVisits.shop,
+        totalCents: s.serviceVisits.totalCents,
+        description: s.serviceItems.description,
+        costCents: s.serviceItems.costCents,
+      })
+      .from(s.serviceVisits)
+      .innerJoin(s.serviceItems, eq(s.serviceItems.visitId, s.serviceVisits.id))
+      .orderBy(asc(s.serviceVisits.date)),
+    db.select().from(s.odometerReadings).orderBy(asc(s.odometerReadings.date)),
+    listPlanStatus(d1),
+    db.select().from(s.dueDates).orderBy(asc(s.dueDates.dueDate)),
+  ]);
+  return { fuelings, services, readings, plans, dues };
 }

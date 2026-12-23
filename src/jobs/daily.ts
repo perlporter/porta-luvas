@@ -4,6 +4,7 @@ import { listNotifications, loadContext, markNotified } from "../db/repo.ts";
 import { todayInSaoPaulo } from "../domain/date.ts";
 import { buildReminders, type Reminder } from "../domain/reminders.ts";
 import type { Env } from "../env.ts";
+import { sendExport } from "./export.ts";
 
 function keyboard(reminders: Reminder[], labels: Map<string, string>) {
   const dues = reminders.filter((r) => r.dueId);
@@ -17,6 +18,12 @@ export async function runDaily(env: Env, now: Date, options: Pick<BotOptions, "t
   const api = new Api(env.BOT_TOKEN);
   if (options.transformer) api.config.use(options.transformer);
   const today = todayInSaoPaulo(now);
+  await sendReminders(api, env, today);
+  // backup mensal
+  if (today.endsWith("-01")) await sendExport(api, env, env.ALLOWED_USER_ID);
+}
+
+async function sendReminders(api: Api, env: Env, today: string) {
   const [context, sent] = await Promise.all([loadContext(env.DB, today), listNotifications(env.DB)]);
   const reminders = buildReminders({
     today,

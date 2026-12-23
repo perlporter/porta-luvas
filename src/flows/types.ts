@@ -44,6 +44,7 @@ export type DueData = { kind: DueKind; label: string; dueDate: IsoDate; amountCe
 export type EntryChanges = Partial<FuelingData> & { shop?: string };
 
 export type Effect =
+  | { type: "export" }
   | { type: "updateEntry"; entity: Entity; id: string; changes: EntryChanges }
   | { type: "deleteEntry"; entity: Entity; id: string }
   | { type: "saveDue"; data: DueData }

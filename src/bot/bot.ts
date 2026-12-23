@@ -4,6 +4,7 @@ import { todayInSaoPaulo } from "../domain/date.ts";
 import type { Env } from "../env.ts";
 import { route } from "../flows/router.ts";
 import type { Input, Reply } from "../flows/types.ts";
+import { sendExport } from "../jobs/export.ts";
 import { isOwner } from "./auth.ts";
 
 export type BotOptions = { transformer?: Transformer; now?: () => Date };
@@ -45,6 +46,7 @@ export function createBot(env: Env, options: BotOptions = {}): Bot {
     const result = route(session, input, context);
     await applyResult(env.DB, { updateId, chatId: ctx.chat.id, userId: ctx.from.id, now: moment, result });
     for (const reply of result.replies) await ctx.reply(reply.text, { reply_markup: toMarkup(reply) });
+    if (result.effects?.some((e) => e.type === "export")) await sendExport(ctx.api, env, ctx.chat.id);
   });
 
   return bot;

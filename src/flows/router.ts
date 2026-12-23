@@ -33,6 +33,9 @@ const wrap = (name: string, result: FlowResult<unknown>): FlowResult<Session> =>
 
 export function route(session: Session | null, input: Input, ctx: FlowContext): FlowResult<Session> {
   if (input.kind === "command") {
+    if (input.name === "exportar") {
+      return { state: null, replies: [{ text: "Gerando os arquivos…" }], effects: [{ type: "export" }] };
+    }
     // um comando novo descarta a sessão em andamento
     if (input.name === "cancelar") return reply("Cancelado.");
     const found = Object.entries(flows).find(([, e]) => e.commands.includes(input.name));

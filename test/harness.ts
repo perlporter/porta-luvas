@@ -9,11 +9,15 @@ let nextUpdateId = 1000;
 /** Sobe o app com a API do Telegram substituída por um transformer que só registra as chamadas. */
 export function createHarness(now: () => Date = () => new Date("2026-12-23T15:00:00Z")) {
   const sent: Sent[] = [];
+  const documents: string[] = [];
   const app = createApp({
     now,
     transformer: async (_prev, method, payload) => {
       if (method === "getMe") {
         return { ok: true, result: { id: 1000, is_bot: true, first_name: "t", username: "t_bot" } as never };
+      }
+      if (method === "sendDocument") {
+        documents.push((payload as { document: { filename: string } }).document.filename);
       }
       if (method === "sendMessage") {
         const p = payload as {
@@ -50,6 +54,7 @@ export function createHarness(now: () => Date = () => new Date("2026-12-23T15:00
 
   return {
     sent,
+    documents,
     last: () => sent.at(-1) as Sent,
     send(text: string, o: Options = {}) {
       const { from, chat } = parts(o);
